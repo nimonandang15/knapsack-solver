@@ -2,7 +2,9 @@
 
 Reads one batch from /input/<id>.in (the only file in /input; stdin when
 there is no /input, for local runs) and writes one answer per case to
-/output/<id>.out (stdout when there is no /output).
+/output/<id>.out (stdout when there is no /output). On the process driver
+the mounts arrive as MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR instead, so
+those env vars win over the literal paths.
 
 Every case meets at least one of four bounds (weights >= 1, values >= 0):
   (1) n * W <= 2,000,000          -> DP over capacities
@@ -115,16 +117,21 @@ def solve_case(items, total_w, total_v, W):
 
 
 def main():
+    # On the grader's container the batch is at /input and answers go to
+    # /output; on the process driver (and local runs) the same mounts
+    # arrive as MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR env vars instead.
+    input_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     try:
-        names = os.listdir("/input")
+        names = os.listdir(input_dir)
     except OSError:
         names = []
     if names:
         name = names[0]
-        with open(os.path.join("/input", name), "rb") as f:
+        with open(os.path.join(input_dir, name), "rb") as f:
             data = f.read()
         out_name = name[:-3] + ".out" if name.endswith(".in") else name + ".out"
-        out_path = os.path.join("/output", out_name)
+        out_path = os.path.join(output_dir, out_name)
     else:
         data = sys.stdin.buffer.read()
         out_path = None
@@ -152,7 +159,7 @@ def main():
 
     text = "\n".join(answers) + "\n"
     if out_path is not None:
-        os.makedirs("/output", exist_ok=True)
+        os.makedirs(output_dir, exist_ok=True)
         with open(out_path, "w") as f:
             f.write(text)
     else:
